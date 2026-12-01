@@ -1,0 +1,22 @@
+    <div class="bar{% if is_home %} bar-home{% endif %}">
+        <nav class="bar-inner" aria-label="{{ site.name }}">
+            <a class="logo bar-logo" href="{{ site.url }}"><span class="emoji" aria-hidden="true">💓</span> <em>What</em><strong>BPM</strong></a>
+            <button class="picker-trigger" type="button" popovertarget="genre-picker">
+                <span class="picker-label">Genres</span>
+                <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3.5 6.5l4.5 4.5 4.5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="theme-toggle" type="button" aria-label="Switch color scheme">
+                <svg class="icon icon-sun" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.2v1.8M8 13v1.8M1.2 8H3M13 8h1.8M3.2 3.2l1.3 1.3M11.5 11.5l1.3 1.3M3.2 12.8l1.3-1.3M11.5 4.5l1.3-1.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                <svg class="icon icon-moon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13.6 9.6A5.8 5.8 0 0 1 6.4 2.4a5.8 5.8 0 1 0 7.2 7.2z" fill="currentColor"/></svg>
+            </button>
+        </nav>
+        <div class="picker" id="genre-picker" popover="auto">
+            <input class="picker-search" type="search" placeholder="Search genres" aria-label="Search genres" autocomplete="off" spellcheck="false">
+            <ul class="picker-list">
+                <li><a href="{{ site.url }}#general">General</a></li>
+                {% for block in blocks %}{% if not block.is_general %}<li><a href="{{ block.url }}"{% if page %}{% if page.slug == block.slug %} aria-current="page"{% endif %}{% endif %}>{{ block.name }}</a></li>
+                {% endif %}{% endfor %}
+            </ul>
+            <p class="picker-empty" hidden>No genres found</p>
+        </div>
+    </div>

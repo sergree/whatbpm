@@ -1,0 +1,8 @@
+{% component video(id: string, title: string) -%}
+<div class="video">
+    <a class="video-link" href="https://www.youtube.com/watch?v={{ id }}" target="_blank" rel="noopener" data-video="{{ id }}" data-title="{{ title }}">
+        <img class="video-image" src="https://i.ytimg.com/vi/{{ id }}/hqdefault.jpg" width="480" height="360" alt="Video: {{ title }}" loading="lazy" decoding="async" fetchpriority="high">
+        <span class="video-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
+    </a>
+</div>
+{%- endcomponent video %}

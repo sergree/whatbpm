@@ -1,0 +1,25 @@
+{% component stat(stat: map, genre: string, level: integer = 3, full: bool = false, shared: bool = false, id_prefix: string = "") -%}
+{% set has_id = full or shared or id_prefix -%}
+{% set max = stat.shown if full else 3 -%}
+<section class="stat{% if full %} stat-full{% endif %}"{% if has_id %} id="{{ id_prefix }}{{ stat.id }}" aria-labelledby="{{ id_prefix }}{{ stat.id }}-title"{% endif %}>
+    <header class="stat-head">
+        <h{{ level }} class="stat-title"{% if has_id %} id="{{ id_prefix }}{{ stat.id }}-title"{% endif %}><span class="emoji" aria-hidden="true">{{ stat.emoji }}</span> {{ stat.label }}</h{{ level }}>
+        {%- if full or shared %}{{ <share_button share={stat.share} label={"Share " ~ stat.label ~ " for " ~ genre} /> }}{% endif %}
+    </header>
+    <p class="stat-question">{{ human_question(entity=stat.label, genre=genre) }}</p>
+    <ol class="rank">
+        {% for item in stat.items[:max] -%}
+        <li class="row{% if item.rank == 1 %} is-top{% endif %}">
+            <span class="row-rank" aria-hidden="true">{% if item.rank <= 3 %}{{ ["🥇", "🥈", "🥉"][item.rank - 1] }}{% else %}{{ item.rank }}{% endif %}</span>
+            <span class="row-body">
+                <span class="row-value">{{ item.value }}{% if stat.unit %} {{ stat.unit }}{% endif %}</span>
+                {%- if item.extra %}<span class="row-extra">{{ item.extra }}</span>{% endif %}
+            </span>
+            <span class="row-track" aria-hidden="true"><span class="row-fill" style="width: {{ item.relative }}%"></span></span>
+            <span class="row-figure">{{ item.percent }}%</span>
+        </li>
+        {% endfor %}
+    </ol>
+    {% if full and stat.rest_count > 0 %}<p class="stat-rest">{{ stat.rest_count }} other {{ stat.rest_label ~ "s" if stat.rest_count > 1 else stat.rest_label }} {{ "make" if stat.rest_count > 1 else "makes" }} up the remaining {{ stat.rest_percent }}%.</p>{% endif %}
+</section>
+{%- endcomponent stat %}

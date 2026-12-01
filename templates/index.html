@@ -1,27 +1,30 @@
-<!DOCTYPE html>
-{% set whatbpm_title = "WhatBPM: Today's Trending Values for EDM Production" -%}
-{% set whatbpm_description = "Get the best relevant BPM, key, root note, track length values for your EDM production. Start making your music more in-demand by labels and DJs today. 🎉" -%}
-{% set whatbpm_url = "https://sergree.github.io/whatbpm/" -%}
-{% set whatbpm_repo_url = "https://github.com/sergree/whatbpm" -%}
-{% set sergree_url = "https://github.com/sergree" -%}
-{% set matchering_url = "https://sergree.github.io/matchering/" -%}
-{% set bmc_url = "https://pip.me/sergree" -%}
-{% set bmc_image_url = "https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" -%}
-{% set css_version = 1 -%}
-{% set cloudflare_token = "40aee160c31f4ae18e61f1103ef5b861" -%}
-<html itemscope itemtype="https://schema.org/FAQPage" lang="en">
-<head>
-{% include "head_meta.html" %}
-{% include "head_favicon.html" %}
-{% include "head_meta_og.html" %}
-{% include "head_meta_tc.html" %}
-{% include "head_links.html" %}
-</head>
-<body>
-{% include "body_header.html" %}
-{% include "body_nav.html" %}
-{% include "body_main.html" %}
-{% include "body_footer.html" %}
-{% include "body_scripts.html" %}
-</body>
-</html>
+{% extends "base.html" %}
+{% block main %}
+{%- if today %}
+<section class="today" id="general" aria-labelledby="today-title">
+    <h2 class="section-title" id="today-title">EDM overall</h2>
+    <div class="block-body">
+        {% for stat in [today.values.bpm, today.values.root_note, today.values.key, today.values.label] %}
+        {{ <stat stat={stat} genre={today.name} id_prefix="general-" shared={true} /> }}
+        {% endfor %}
+        {%- if today.values.genre %}{{ <stat stat={today.values.genre} genre={today.name} id_prefix="general-" shared={true} /> }}{% endif %}
+        {{ <duration stat={today.values.duration} genre={today.name} id_prefix="general-" shared={true} /> }}
+    </div>
+    <p class="block-source">Based on <a href="{{ today.based_on }}" target="_blank" rel="noopener">{{ today.name }} Beatport Top 100</a></p>
+</section>
+{%- endif %}
+<article class="prose">
+    {% set video_html = <video id="dc8o9dlAjnA" title="WhatBPM - Best BPM / Key / Root Note for Your EDM Production" /> %}
+    {{ video_html | welcome | safe }}
+</article>
+{%- if blocks %}
+<section class="genres" aria-labelledby="genres-title">
+    <h2 class="section-title" id="genres-title">All genres</h2>
+    <ul class="matrix">
+        {% for block in blocks %}
+        <li{% if not block.is_general %} id="{{ block.slug }}"{% endif %}><a class="matrix-row" href="{{ block.url }}"><span class="matrix-name">{{ block.name }}{% if block.is_general %} (all EDM){% endif %}</span><span class="matrix-value">{{ block.values.bpm.items[0].value }} BPM</span><span class="matrix-value">{{ block.values.key.items[0].value }}</span><span class="matrix-value">{{ block.values.duration.value }}</span></a></li>
+        {% endfor %}
+    </ul>
+</section>
+{%- endif %}
+{% endblock main %}

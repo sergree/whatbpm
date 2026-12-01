@@ -20,9 +20,8 @@ mod tests {
 
     #[test]
     fn test_score_sum() {
-        assert!(
-            (TRACK_COUNT as f32 - (0..TRACK_COUNT).map(get_score).sum::<f32>().abs())
-                < f32::EPSILON
-        );
+        let score_sum: f32 = (0..TRACK_COUNT).map(get_score).sum();
+
+        assert!((TRACK_COUNT as f32 - score_sum).abs() < f32::EPSILON);
     }
 }

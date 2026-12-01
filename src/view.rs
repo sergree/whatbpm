@@ -1,179 +1,612 @@
-use crate::StatsVec;
-use crate::{camelot_traktor, markdown, question_factory};
+use crate::camelot_traktor;
+use crate::key::Key;
+use crate::markdown;
+use crate::question_factory;
+use crate::share::Share;
+use crate::stats::{Standard, StandardItem, Stats, StatsVec};
 use anyhow::Result;
-use chrono::{DateTime, NaiveDateTime, Utc};
-use serde_json::to_string;
-use serde_json::value::{from_value, to_value, Value};
-use std::collections::HashMap;
+use chrono::{DateTime, SecondsFormat, Utc};
+use serde::Serialize;
+use serde_json::{json, to_string};
+use std::fmt::{Display, Write};
+use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
-use tera::Result as TeraResult;
-use tera::{Context, Function, Tera};
-use tokio::fs;
-use tokio::io::AsyncWriteExt;
+use tera::{Context, Kwargs, State, Tera, TeraResult};
 
 const TEMPLATE_PATH: &str = "templates/**/*.html";
 const STATIC_PATH: &str = "static";
 const BUILD_PATH: &str = "build";
 const HISTORY_PATH: &str = "history";
+const STYLE_PATH: &str = "css/style.css";
+const SCRIPT_PATH: &str = "js/main.js";
+const FONT_PATH: &str = "fonts/source-sans-3-roman-latin.woff2";
+const ITALIC_FONT_PATH: &str = "fonts/source-sans-3-italic-latin.woff2";
+const INDEX_TEMPLATE_NAME: &str = "index.html";
+const GENRE_TEMPLATE_NAME: &str = "genre.html";
+const NOT_FOUND_TEMPLATE_NAME: &str = "404.html";
 const INDEX_NAME: &str = "index.html";
+const NOT_FOUND_NAME: &str = "404.html";
+const SITEMAP_NAME: &str = "sitemap.xml";
 const JSON_NAME: &str = "latest.json";
-const TERA_FILTER_VALUE: &str = "value";
+const SITE_NAME: &str = "WhatBPM";
+const SITE_URL: &str = "https://sergree.github.io/whatbpm/";
+const REPO_URL: &str = "https://github.com/sergree/whatbpm";
+const FAQ_URL: &str = "https://github.com/sergree/whatbpm/wiki/FAQ";
+const DEVELOPERS_URL: &str = "https://github.com/sergree/whatbpm/wiki/For-Developers";
+const AUTHOR_NAME: &str = "Sergree";
+const AUTHOR_URL: &str = "https://github.com/sergree";
+const MATCHERING_URL: &str = "https://sergree.github.io/matchering/";
+const SUPPORT_URL: &str = "https://t.me/tribute/app?startapp=de85";
+const SCHEMA_URL: &str = "https://schema.org";
+const HOME_TITLE: &str = "WhatBPM: Today's Trending Values for EDM Production";
+const HOME_DESCRIPTION: &str = "Get the best relevant BPM, key, root note, track length values for your EDM production. Start making your music more in-demand by labels and DJs today. 🎉";
+const NOT_FOUND_TITLE: &str = "Page not found – WhatBPM";
+const GENERAL_SLUG: &str = "general";
+const GENERAL_NAME: &str = "General";
+const BPM_KIND: Kind = Kind {
+    id: "bpm",
+    label: "BPM",
+    emoji: "💓",
+    unit: "BPM",
+    rest_label: "tempo",
+    shown: 6,
+};
+const ROOT_NOTE_KIND: Kind = Kind {
+    id: "root-note",
+    label: "Root Note",
+    emoji: "🎵",
+    unit: "",
+    rest_label: "root note",
+    shown: 12,
+};
+const KEY_KIND: Kind = Kind {
+    id: "key",
+    label: "Key",
+    emoji: "🎼",
+    unit: "",
+    rest_label: "key",
+    shown: 6,
+};
+const LABEL_KIND: Kind = Kind {
+    id: "label",
+    label: "Label",
+    emoji: "🏷️",
+    unit: "",
+    rest_label: "label",
+    shown: 10,
+};
+const GENRE_KIND: Kind = Kind {
+    id: "genre",
+    label: "Genre",
+    emoji: "🏠",
+    unit: "",
+    rest_label: "",
+    shown: 3,
+};
+const DURATION_ID: &str = "length";
+const DURATION_LABEL: &str = "Average Duration";
+const DURATION_EMOJI: &str = "⏲️";
 const FILTER_HUMAN_DT: &str = "human_datetime";
-const PATTERN_HUMAN_DT: &str = "%F";
+const PATTERN_HUMAN_DT: &str = "%b %-d, %Y";
 const FILTER_FIELD_DT: &str = "field_datetime";
 const PATTERN_FIELD_DT: &str = "%+";
 const PATTERN_HISTORY_NAME: &str = "%F.json";
+const PATTERN_SITEMAP_DATE: &str = "%F";
 const FILTER_WELCOME: &str = "welcome";
 const WELCOME_MARKDOWN_PATH: &str = "WELCOME.md";
-const VIDEO_PATTERN: &str = "<p>{VIDEO}</p>";
-const FILTER_KEY_EXTRA_INFO: &str = "key_extra_info";
 const FUNCTION_HUMAN_QUESTION: &str = "human_question";
-const NO_TARGET_BLANK_PATTERN: &str = "a href=";
-const TARGET_BLANK_PATTERN: &str = "a target=\"_blank\" href=";
+const SITEMAP_HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+const SITEMAP_FOOTER: &str = "</urlset>\n";
+const HASH_LENGTH: usize = 8;
+const PERCENT: usize = 100;
+const MIN_TOTAL: usize = 1;
 
-lazy_static! {
-    pub static ref TEMPLATES: Tera = {
-        let mut tera = match Tera::new(TEMPLATE_PATH) {
-            Ok(t) => t,
-            Err(e) => {
-                println!("Parsing error(s): {e}");
-                ::std::process::exit(1);
-            }
-        };
-        tera.register_filter(FILTER_HUMAN_DT, human_datetime);
-        tera.register_filter(FILTER_FIELD_DT, field_datetime);
-        tera.register_filter(FILTER_WELCOME, render_welcome_markdown);
-        tera.register_filter(FILTER_KEY_EXTRA_INFO, key_extra_info);
-        tera.register_function(FUNCTION_HUMAN_QUESTION, make_human_question());
-        tera
-    };
+#[derive(Serialize)]
+struct Site {
+    url: &'static str,
+    name: &'static str,
+    repo_url: &'static str,
+    faq_url: &'static str,
+    developers_url: &'static str,
+    author_name: &'static str,
+    author_url: &'static str,
+    matchering_url: &'static str,
+    support_url: &'static str,
+    style_url: String,
+    script_url: String,
+    font_url: String,
+    italic_font_url: String,
 }
 
-// We could use Tera's `dt` filter for this
-// But it throws a runtime error when formatting `%Z` / `%+` specifiers
-fn format_datetime(filter_name: &str, value: &Value, pattern: &str) -> TeraResult<Value> {
-    let timestamp = try_get_value!(filter_name, TERA_FILTER_VALUE, i64, value);
+impl Site {
+    fn get() -> Result<Self> {
+        Ok(Self {
+            url: SITE_URL,
+            name: SITE_NAME,
+            repo_url: REPO_URL,
+            faq_url: FAQ_URL,
+            developers_url: DEVELOPERS_URL,
+            author_name: AUTHOR_NAME,
+            author_url: AUTHOR_URL,
+            matchering_url: MATCHERING_URL,
+            support_url: SUPPORT_URL,
+            style_url: get_asset_url(STYLE_PATH)?,
+            script_url: get_asset_url(SCRIPT_PATH)?,
+            font_url: format!("{SITE_URL}{FONT_PATH}"),
+            italic_font_url: format!("{SITE_URL}{ITALIC_FONT_PATH}"),
+        })
+    }
+}
+
+#[derive(Serialize)]
+struct Item {
+    value: String,
+    extra: Option<&'static str>,
+    rank: usize,
+    count: usize,
+    percent: usize,
+    relative: usize,
+}
+
+struct Kind {
+    id: &'static str,
+    label: &'static str,
+    emoji: &'static str,
+    unit: &'static str,
+    rest_label: &'static str,
+    shown: usize,
+}
+
+#[derive(Serialize)]
+struct Stat {
+    id: &'static str,
+    label: &'static str,
+    emoji: &'static str,
+    unit: &'static str,
+    rest_label: &'static str,
+    shown: usize,
+    rest_percent: usize,
+    rest_count: usize,
+    items: Vec<Item>,
+    share: Share,
+}
+
+#[derive(Serialize)]
+struct Duration {
+    id: &'static str,
+    label: &'static str,
+    emoji: &'static str,
+    value: String,
+    bars: u16,
+    bpm: u16,
+    share: Share,
+}
+
+#[derive(Serialize)]
+struct Values {
+    bpm: Stat,
+    root_note: Stat,
+    key: Stat,
+    label: Stat,
+    genre: Option<Stat>,
+    duration: Duration,
+}
+
+#[derive(Serialize)]
+struct Block {
+    name: String,
+    slug: String,
+    url: String,
+    based_on: String,
+    is_general: bool,
+    total: usize,
+    title: Option<String>,
+    description: Option<String>,
+    values: Values,
+}
+
+#[derive(Serialize)]
+struct Page<'a> {
+    site: &'a Site,
+    title: String,
+    description: Option<String>,
+    canonical: String,
+    json_ld: String,
+    is_home: bool,
+    updated_at: Option<i64>,
+    blocks: &'a [Block],
+    today: Option<&'a Block>,
+    page: Option<&'a Block>,
+    previous: Option<&'a Block>,
+    next: Option<&'a Block>,
+}
+
+impl<'a> Page<'a> {
+    fn new(site: &'a Site) -> Self {
+        Self {
+            site,
+            title: String::new(),
+            description: None,
+            canonical: String::new(),
+            json_ld: String::new(),
+            is_home: false,
+            updated_at: None,
+            blocks: &[],
+            today: None,
+            page: None,
+            previous: None,
+            next: None,
+        }
+    }
+}
+
+fn get_tera() -> TeraResult<Tera> {
+    let mut tera = Tera::new();
+    tera.register_filter(FILTER_HUMAN_DT, human_datetime);
+    tera.register_filter(FILTER_FIELD_DT, field_datetime);
+    tera.register_filter(FILTER_WELCOME, render_welcome_markdown);
+    tera.register_function(FUNCTION_HUMAN_QUESTION, human_question);
+    tera.load_from_glob(TEMPLATE_PATH)?;
+
+    Ok(tera)
+}
+
+fn format_datetime(timestamp: i64, pattern: &str) -> String {
     // We know that this datetime is good because we generated it ourselves
-    let datetime = DateTime::<Utc>::from_utc(
-        NaiveDateTime::from_timestamp_opt(timestamp, 0).unwrap(),
-        Utc,
-    );
-    let formatted = format!("{}", datetime.format(pattern));
-    Ok(to_value(formatted).unwrap())
+    DateTime::<Utc>::from_timestamp(timestamp, 0)
+        .unwrap()
+        .format(pattern)
+        .to_string()
 }
 
-fn human_datetime(value: &Value, _: &HashMap<String, Value>) -> TeraResult<Value> {
-    format_datetime(FILTER_HUMAN_DT, value, PATTERN_HUMAN_DT)
+fn human_datetime(timestamp: i64, _: Kwargs, _: &State) -> String {
+    format_datetime(timestamp, PATTERN_HUMAN_DT)
 }
 
-fn field_datetime(value: &Value, _: &HashMap<String, Value>) -> TeraResult<Value> {
-    format_datetime(FILTER_FIELD_DT, value, PATTERN_FIELD_DT)
+fn field_datetime(timestamp: i64, _: Kwargs, _: &State) -> String {
+    format_datetime(timestamp, PATTERN_FIELD_DT)
 }
 
-fn render_welcome_markdown(value: &Value, _: &HashMap<String, Value>) -> TeraResult<Value> {
-    let youtube_html = try_get_value!(FILTER_WELCOME, TERA_FILTER_VALUE, String, value);
-    let rendered = markdown::render(
-        WELCOME_MARKDOWN_PATH,
-        &[
-            markdown::Replace {
-                what: VIDEO_PATTERN,
-                with: &youtube_html,
+fn render_welcome_markdown(video_html: String, _: Kwargs, _: &State) -> String {
+    markdown::render(WELCOME_MARKDOWN_PATH, &video_html)
+}
+
+fn human_question(kwargs: Kwargs, _: &State) -> TeraResult<String> {
+    let entity: &str = kwargs.must_get("entity")?;
+    let genre: &str = kwargs.must_get("genre")?;
+
+    Ok(question_factory::generate(entity, genre))
+}
+
+fn get_slug(value: &str) -> String {
+    value
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
+fn get_asset_url(path: &str) -> Result<String> {
+    let content = fs::read(Path::new(STATIC_PATH).join(path))?;
+    let mut hasher = DefaultHasher::new();
+    content.hash(&mut hasher);
+    let hash = format!("{:016x}", hasher.finish());
+
+    Ok(format!("{SITE_URL}{path}?v={}", &hash[..HASH_LENGTH]))
+}
+
+fn get_key_extra(key: &Key) -> Option<&'static str> {
+    Some(camelot_traktor::get_key_extra_info(&key.to_string()))
+}
+
+fn get_rest(items: &[Item], shown: usize) -> (usize, usize) {
+    let shown = shown.min(items.len());
+    let rest_percent = PERCENT
+        - items[..shown]
+            .iter()
+            .map(|item| item.percent)
+            .sum::<usize>();
+
+    (rest_percent, items.len() - shown)
+}
+
+fn get_stat<T: Display>(
+    kind: &Kind,
+    items: &[StandardItem<T>],
+    total: usize,
+    genre: &str,
+    share_url: &impl Fn(&str) -> String,
+    get_extra: impl Fn(&T) -> Option<&'static str>,
+) -> Stat {
+    let top = items.first().map_or(1, |item| item.weighted_count.count);
+    let items = items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| Item {
+            value: item.value.to_string(),
+            extra: get_extra(&item.value),
+            rank: index + 1,
+            count: item.weighted_count.count,
+            percent: item.weighted_count.count * PERCENT / total,
+            relative: item.weighted_count.count * PERCENT / top,
+        })
+        .collect::<Vec<_>>();
+    let (rest_percent, rest_count) = get_rest(&items, kind.shown);
+
+    Stat {
+        id: kind.id,
+        label: kind.label,
+        emoji: kind.emoji,
+        unit: kind.unit,
+        rest_label: kind.rest_label,
+        shown: kind.shown,
+        rest_percent,
+        rest_count,
+        items,
+        share: Share::new(kind.label, genre, share_url(kind.id)),
+    }
+}
+
+fn get_duration(standard: &Standard, genre: &str, share_url: &impl Fn(&str) -> String) -> Duration {
+    let seconds = (standard.average_duration.num_milliseconds() as f64 / 1000.0).round() as i64;
+
+    Duration {
+        id: DURATION_ID,
+        label: DURATION_LABEL,
+        emoji: DURATION_EMOJI,
+        value: format!("{}:{:02}", seconds / 60, seconds % 60),
+        bars: standard.average_bar_count.count,
+        bpm: standard.average_bar_count.bpm,
+        share: Share::new(DURATION_LABEL, genre, share_url(DURATION_ID)),
+    }
+}
+
+fn get_block(stats: &Stats) -> Block {
+    let is_general = stats.meta.common_genre.is_none();
+    let name = stats
+        .meta
+        .common_genre
+        .clone()
+        .unwrap_or_else(|| GENERAL_NAME.to_string());
+    let slug = get_slug(&name);
+    let standard = &stats.standard;
+    let total = standard
+        .bpm
+        .iter()
+        .map(|item| item.weighted_count.count)
+        .sum::<usize>()
+        .max(MIN_TOTAL);
+    let (base, prefix) = match is_general {
+        true => (SITE_URL.to_string(), format!("{GENERAL_SLUG}-")),
+        false => (format!("{SITE_URL}{slug}/"), String::new()),
+    };
+    let share_url = |id: &str| format!("{base}#{prefix}{id}");
+    let values = Values {
+        bpm: get_stat(&BPM_KIND, &standard.bpm, total, &name, &share_url, |_| None),
+        root_note: get_stat(
+            &ROOT_NOTE_KIND,
+            &standard.root_note,
+            total,
+            &name,
+            &share_url,
+            |_| None,
+        ),
+        key: get_stat(
+            &KEY_KIND,
+            &standard.key,
+            total,
+            &name,
+            &share_url,
+            get_key_extra,
+        ),
+        label: get_stat(
+            &LABEL_KIND,
+            &standard.label,
+            total,
+            &name,
+            &share_url,
+            |_| None,
+        ),
+        genre: standard
+            .genre
+            .as_ref()
+            .map(|items| get_stat(&GENRE_KIND, items, total, &name, &share_url, |_| None)),
+        duration: get_duration(standard, &name, &share_url),
+    };
+    let url = match is_general {
+        true => format!("{base}#{GENERAL_SLUG}"),
+        false => base.clone(),
+    };
+    let (title, description) = match is_general {
+        true => (None, None),
+        false => (
+            Some(format!("{name} BPM, Key and Length – WhatBPM")),
+            values
+                .bpm
+                .items
+                .first()
+                .zip(values.key.items.first())
+                .map(|(bpm, key)| {
+                    format!(
+                        "{name} today: the most common tempo is {} BPM ({}% of its Beatport Top 100), the top key is {}, and the average track length is {}. Updated daily.",
+                        bpm.value,
+                        bpm.percent,
+                        key.value,
+                        values.duration.value
+                    )
+                }),
+        ),
+    };
+
+    Block {
+        name,
+        slug,
+        url,
+        based_on: stats.meta.based_on.clone(),
+        is_general,
+        total,
+        title,
+        description,
+        values,
+    }
+}
+
+fn get_home_json_ld() -> String {
+    json!({
+        "@context": SCHEMA_URL,
+        "@graph": [
+            {
+                "@type": "WebSite",
+                "@id": format!("{SITE_URL}#website"),
+                "url": SITE_URL,
+                "name": SITE_NAME,
+                "description": HOME_DESCRIPTION,
+                "inLanguage": "en",
+                "publisher": { "@id": format!("{SITE_URL}#author") },
             },
-            markdown::Replace {
-                what: NO_TARGET_BLANK_PATTERN,
-                with: TARGET_BLANK_PATTERN,
+            {
+                "@type": "Person",
+                "@id": format!("{SITE_URL}#author"),
+                "name": AUTHOR_NAME,
+                "url": AUTHOR_URL,
             },
         ],
-    );
-    Ok(to_value(rendered).unwrap())
+    })
+    .to_string()
+    .replace('<', "\\u003c")
 }
 
-fn key_extra_info(value: &Value, _: &HashMap<String, Value>) -> TeraResult<Value> {
-    let key = try_get_value!(FILTER_KEY_EXTRA_INFO, TERA_FILTER_VALUE, String, value);
-    let extra_info = camelot_traktor::get_key_extra_info(&key);
-    Ok(to_value(extra_info).unwrap())
+fn get_genre_json_ld(block: &Block, updated_at: DateTime<Utc>) -> String {
+    json!({
+        "@context": SCHEMA_URL,
+        "@type": "WebPage",
+        "@id": format!("{}#webpage", block.url),
+        "url": block.url,
+        "name": block.title,
+        "description": block.description,
+        "dateModified": updated_at.to_rfc3339_opts(SecondsFormat::Secs, true),
+        "inLanguage": "en",
+        "isPartOf": { "@id": format!("{SITE_URL}#website") },
+    })
+    .to_string()
+    .replace('<', "\\u003c")
+}
+
+fn get_sitemap(blocks: &[Block], updated_at: DateTime<Utc>) -> String {
+    let lastmod = updated_at.format(PATTERN_SITEMAP_DATE);
+    let mut sitemap = String::from(SITEMAP_HEADER);
+    let _ = writeln!(
+        sitemap,
+        "<url><loc>{url}</loc><lastmod>{lastmod}</lastmod></url>",
+        url = SITE_URL,
+        lastmod = lastmod
+    );
+
+    for block in blocks.iter().filter(|block| !block.is_general) {
+        let _ = writeln!(
+            sitemap,
+            "<url><loc>{url}</loc><lastmod>{lastmod}</lastmod></url>",
+            url = block.url,
+            lastmod = lastmod
+        );
+    }
+    sitemap.push_str(SITEMAP_FOOTER);
+
+    sitemap
 }
 
 fn build_path(file_name: &str) -> PathBuf {
     Path::new(BUILD_PATH).join(file_name)
 }
 
-async fn save_file(content: String, path: impl AsRef<Path>) -> Result<()> {
-    let mut file = fs::File::create(path).await?;
-    file.write_all(content.as_bytes()).await?;
+fn write(tera: &Tera, template_name: &str, file_name: &str, page: &Page) -> Result<()> {
+    let path = build_path(file_name);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(
+        path,
+        tera.render(template_name, &Context::from_serialize(page)?)?,
+    )?;
 
-    Ok(())
-}
-
-async fn render_html(stats_vec: &StatsVec) -> Result<()> {
-    let result = TEMPLATES.render(INDEX_NAME, &Context::from_serialize(stats_vec)?)?;
-    save_file(result, build_path(INDEX_NAME)).await
-}
-
-async fn render_json(stats_vec: &StatsVec, record_history: bool) -> Result<()> {
-    let result = to_string(stats_vec)?;
-    let latest_path = build_path(JSON_NAME);
-    save_file(result, &latest_path).await?;
-
-    if record_history {
-        let history_folder_path = build_path(HISTORY_PATH);
-        fs::create_dir_all(&history_folder_path).await?;
-
-        let history_path = history_folder_path.join(
-            stats_vec
-                .updated_at
-                .format(PATTERN_HISTORY_NAME)
-                .to_string(),
-        );
-        fs::copy(latest_path, history_path).await?;
-    };
     Ok(())
 }
 
 /// Credits to https://nick.groenen.me/notes/recursively-copy-files-in-rust/
-/// It is blocking because async version it not trivial: boxes, pins, lifetimes, etc.
-/// Check https://doc.rust-lang.org/error_codes/E0733.html
-fn copy_recursively_blocking(
-    source: impl AsRef<Path>,
-    destination: impl AsRef<Path>,
-) -> Result<()> {
-    std::fs::create_dir_all(&destination)?;
-    for entry in std::fs::read_dir(source)? {
+fn copy_recursively(source: impl AsRef<Path>, destination: impl AsRef<Path>) -> Result<()> {
+    fs::create_dir_all(&destination)?;
+    for entry in fs::read_dir(source)? {
         let entry = entry?;
-        let filetype = entry.file_type()?;
-        if filetype.is_dir() {
-            copy_recursively_blocking(entry.path(), destination.as_ref().join(entry.file_name()))?;
+        let destination = destination.as_ref().join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_recursively(entry.path(), destination)?;
         } else {
-            std::fs::copy(entry.path(), destination.as_ref().join(entry.file_name()))?;
+            fs::copy(entry.path(), destination)?;
         }
     }
-    Ok(())
-}
-
-pub async fn build(stats_vec: StatsVec) -> Result<()> {
-    fs::create_dir_all(BUILD_PATH).await?;
-
-    render_html(&stats_vec).await?;
-    render_json(&stats_vec, true).await?;
-
-    copy_recursively_blocking(STATIC_PATH, BUILD_PATH)?;
 
     Ok(())
 }
 
-fn make_human_question() -> impl Function {
-    Box::new(move |args: &HashMap<String, Value>| -> TeraResult<Value> {
-        match (args.get("entity"), args.get("genre")) {
-            (Some(entity), Some(genre)) => match (
-                from_value::<String>(entity.clone()),
-                from_value::<String>(genre.clone()),
-            ) {
-                (Ok(entity), Ok(genre)) => {
-                    Ok(to_value(question_factory::generate(&entity, &genre)).unwrap())
-                }
-                _ => unreachable!(),
-            },
-            _ => unreachable!(),
-        }
-    })
+pub fn build(stats_vec: StatsVec) -> Result<()> {
+    fs::create_dir_all(BUILD_PATH)?;
+
+    let tera = get_tera()?;
+    let site = Site::get()?;
+    let blocks: Vec<_> = stats_vec.stats.iter().map(get_block).collect();
+    let updated_at = stats_vec.updated_at;
+
+    let home = Page {
+        title: HOME_TITLE.to_string(),
+        description: Some(HOME_DESCRIPTION.to_string()),
+        canonical: SITE_URL.to_string(),
+        json_ld: get_home_json_ld(),
+        is_home: true,
+        updated_at: Some(updated_at.timestamp()),
+        blocks: &blocks,
+        today: blocks.first().filter(|block| block.is_general),
+        ..Page::new(&site)
+    };
+    write(&tera, INDEX_TEMPLATE_NAME, INDEX_NAME, &home)?;
+
+    for (index, block) in blocks.iter().enumerate().skip(1) {
+        let genre = Page {
+            title: block.title.clone().unwrap_or_default(),
+            description: block.description.clone(),
+            canonical: block.url.clone(),
+            json_ld: get_genre_json_ld(block, updated_at),
+            updated_at: Some(updated_at.timestamp()),
+            blocks: &blocks,
+            page: Some(block),
+            previous: blocks.get(index - 1).filter(|block| !block.is_general),
+            next: blocks.get(index + 1),
+            ..Page::new(&site)
+        };
+        write(
+            &tera,
+            GENRE_TEMPLATE_NAME,
+            &format!("{}/{}", block.slug, INDEX_NAME),
+            &genre,
+        )?;
+    }
+
+    let not_found = Page {
+        title: NOT_FOUND_TITLE.to_string(),
+        ..Page::new(&site)
+    };
+    write(&tera, NOT_FOUND_TEMPLATE_NAME, NOT_FOUND_NAME, &not_found)?;
+
+    fs::write(build_path(SITEMAP_NAME), get_sitemap(&blocks, updated_at))?;
+
+    let latest_path = build_path(JSON_NAME);
+    fs::write(&latest_path, to_string(&stats_vec)?)?;
+
+    let history_path = build_path(HISTORY_PATH);
+    fs::create_dir_all(&history_path)?;
+    let history_file_name = updated_at.format(PATTERN_HISTORY_NAME).to_string();
+    fs::copy(&latest_path, history_path.join(history_file_name))?;
+
+    copy_recursively(STATIC_PATH, BUILD_PATH)
 }

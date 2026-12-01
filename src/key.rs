@@ -1,9 +1,11 @@
-use anyhow::{anyhow, Result};
-use serde_with::SerializeDisplay;
+use anyhow::{Result, anyhow};
+use serde_with::{DeserializeFromStr, SerializeDisplay};
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 
-#[derive(SerializeDisplay, PartialEq, Eq, Hash, PartialOrd, Ord, Clone, Debug)]
+#[derive(
+    DeserializeFromStr, SerializeDisplay, PartialEq, Eq, Hash, PartialOrd, Ord, Clone, Debug,
+)]
 pub enum RootNote {
     A,
     Bb,
@@ -44,22 +46,17 @@ impl FromStr for RootNote {
     fn from_str(value: &str) -> Result<Self> {
         match value {
             "A" => Ok(RootNote::A),
-            "A♯" => Ok(RootNote::Bb),
-            "B♭" => Ok(RootNote::Bb),
+            "A♯" | "A#" | "B♭" | "Bb" | "A# / Bb" => Ok(RootNote::Bb),
             "B" => Ok(RootNote::B),
             "C" => Ok(RootNote::C),
-            "C♯" => Ok(RootNote::Db),
-            "D♭" => Ok(RootNote::Db),
+            "C♯" | "C#" | "D♭" | "Db" | "C# / Db" => Ok(RootNote::Db),
             "D" => Ok(RootNote::D),
-            "D♯" => Ok(RootNote::Eb),
-            "E♭" => Ok(RootNote::Eb),
+            "D♯" | "D#" | "E♭" | "Eb" | "D# / Eb" => Ok(RootNote::Eb),
             "E" => Ok(RootNote::E),
             "F" => Ok(RootNote::F),
-            "F♯" => Ok(RootNote::Gb),
-            "G♭" => Ok(RootNote::Gb),
+            "F♯" | "F#" | "G♭" | "Gb" | "F# / Gb" => Ok(RootNote::Gb),
             "G" => Ok(RootNote::G),
-            "G♯" => Ok(RootNote::Ab),
-            "A♭" => Ok(RootNote::Ab),
+            "G♯" | "G#" | "A♭" | "Ab" | "G# / Ab" => Ok(RootNote::Ab),
             _ => Err(anyhow!("Invalid root note")),
         }
     }
@@ -83,7 +80,9 @@ impl FromStr for Scale {
     }
 }
 
-#[derive(SerializeDisplay, PartialEq, Eq, Hash, PartialOrd, Ord, Clone, Debug)]
+#[derive(
+    DeserializeFromStr, SerializeDisplay, PartialEq, Eq, Hash, PartialOrd, Ord, Clone, Debug,
+)]
 pub struct Key {
     pub root_note: RootNote,
     pub scale: Scale,

@@ -1,0 +1,11 @@
+{% component duration(stat: map, genre: string, level: integer = 3, full: bool = false, shared: bool = false, id_prefix: string = "") -%}
+{% set has_id = full or shared or id_prefix -%}
+<section class="stat{% if full %} stat-full{% endif %}"{% if has_id %} id="{{ id_prefix }}{{ stat.id }}" aria-labelledby="{{ id_prefix }}{{ stat.id }}-title"{% endif %}>
+    <header class="stat-head">
+        <h{{ level }} class="stat-title"{% if has_id %} id="{{ id_prefix }}{{ stat.id }}-title"{% endif %}><span class="emoji" aria-hidden="true">{{ stat.emoji }}</span> {{ stat.label }}</h{{ level }}>
+        {%- if full or shared %}{{ <share_button share={stat.share} label={"Share " ~ stat.label ~ " for " ~ genre} /> }}{% endif %}
+    </header>
+    <p class="stat-question">{{ human_question(entity=stat.label, genre=genre) }}</p>
+    <p class="stat-answer"><span class="stat-value">{{ stat.value }}</span><span class="stat-note">or {{ stat.bars }} bars at {{ stat.bpm }} BPM</span></p>
+</section>
+{%- endcomponent duration %}

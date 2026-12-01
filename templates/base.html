@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{{ title }}</title>
+    {% if description %}<meta name="description" content="{{ description }}">{% endif %}
+    {% if canonical %}<link rel="canonical" href="{{ canonical }}">{% else %}<meta name="robots" content="noindex">{% endif %}
+    <script>try{const t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
+    {% include "head.html" %}
+</head>
+<body>
+    <a class="skip" href="#main">Skip to content</a>
+    {% if is_home %}{% include "header.html" %}{% endif %}
+    {% include "bar.html" %}
+    <main id="main" class="main">
+        {%- block main %}{% endblock main -%}
+    </main>
+    {% include "footer.html" %}
+    <p class="toast" role="status" hidden></p>
+    <script src="{{ site.script_url }}" defer></script>
+    {% include "analytics.html" %}
+</body>
+</html>

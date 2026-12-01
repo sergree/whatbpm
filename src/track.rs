@@ -1,93 +1,86 @@
-use crate::Key;
-use crate::Meta;
-use crate::TopPage;
-use anyhow::{anyhow, Result};
-use chrono::Duration;
+use crate::key::{Key, RootNote, Scale};
+use crate::stats::Meta;
+use crate::web::TopPage;
+use anyhow::{Result, anyhow};
+use chrono::TimeDelta;
+use serde::Deserialize;
 use serde_json::Value;
 use std::str::FromStr;
 
-const START_PHRASE: &str = "window.Playables = ";
-const END_PHRASE: &str = "window.Sliders";
+const RESULTS_FIELD: &str = "results";
 
 #[derive(Debug)]
 pub struct Track {
     pub bpm: u16,
     pub key: Key,
     pub label: String,
-    pub duration: Duration,
+    pub duration: TimeDelta,
     pub specific_genre: Option<String>,
 }
 
-struct Context {
-    fill_genre: bool,
+#[derive(Deserialize)]
+struct ApiTrack {
+    bpm: u16,
+    key: ApiKey,
+    release: ApiRelease,
+    length_ms: i64,
+    genre: Option<ApiNamed>,
 }
 
-impl TryFrom<(&Value, Context)> for Track {
-    type Error = anyhow::Error;
+#[derive(Deserialize)]
+struct ApiKey {
+    letter: String,
+    is_sharp: bool,
+    is_flat: bool,
+    chord_type: ApiNamed,
+}
 
-    fn try_from(value_with_ctx: (&Value, Context)) -> Result<Self> {
-        let (value, ctx) = value_with_ctx;
-        let object = value.as_object().ok_or_else(|| anyhow!("Missing object"))?;
+#[derive(Deserialize)]
+struct ApiRelease {
+    label: ApiNamed,
+}
 
-        let bpm = object
-            .get("bpm")
-            .ok_or_else(|| anyhow!("Missing bpm"))?
-            .as_u64()
-            .ok_or_else(|| anyhow!("Invalid bpm"))? as u16;
+#[derive(Deserialize)]
+struct ApiNamed {
+    name: String,
+}
 
-        let key = object
-            .get("key")
-            .ok_or_else(|| anyhow!("Missing key"))?
-            .as_str()
-            .map(Key::from_str)
-            .ok_or_else(|| anyhow!("Invalid key"))??;
+fn get_track(value: &Value, fill_genre: bool) -> Result<Track> {
+    let ApiTrack {
+        bpm,
+        key,
+        release,
+        length_ms,
+        genre,
+    } = ApiTrack::deserialize(value)?;
+    let specific_genre = match fill_genre {
+        true => Some(genre.ok_or_else(|| anyhow!("Missing genre"))?.name),
+        false => None,
+    };
 
-        let label = object
-            .get("label")
-            .ok_or_else(|| anyhow!("Missing label"))?
-            .get("name")
-            .ok_or_else(|| anyhow!("Missing label name"))?
-            .as_str()
-            .ok_or_else(|| anyhow!("Invalid label name"))?
-            .to_string();
+    Ok(Track {
+        bpm,
+        key: get_key(key)?,
+        label: release.label.name,
+        duration: TimeDelta::milliseconds(length_ms),
+        specific_genre,
+    })
+}
 
-        let duration_ms = object
-            .get("duration")
-            .ok_or_else(|| anyhow!("Missing duration"))?
-            .get("milliseconds")
-            .ok_or_else(|| anyhow!("Missing duration milliseconds"))?
-            .as_i64()
-            .ok_or_else(|| anyhow!("Invalid duration milliseconds"))?;
+fn get_key(key: ApiKey) -> Result<Key> {
+    let accidental = match (key.is_sharp, key.is_flat) {
+        (true, _) => "♯",
+        (false, true) => "♭",
+        (false, false) => "",
+    };
+    let scale = match key.chord_type.name.as_str() {
+        "Minor" => Scale::Minor,
+        "Major" => Scale::Major,
+        _ => return Err(anyhow!("Invalid chord type name")),
+    };
+    let root_note = RootNote::from_str(&format!("{}{accidental}", key.letter))?;
 
-        let duration = Duration::milliseconds(duration_ms);
-
-        let specific_genre = match ctx.fill_genre {
-            true => Some(
-                object
-                    .get("genres")
-                    .ok_or_else(|| anyhow!("Missing genres"))?
-                    .as_array()
-                    .ok_or_else(|| anyhow!("Invalid genres"))?
-                    .iter()
-                    .next()
-                    .ok_or_else(|| anyhow!("Empty genres"))?
-                    .get("name")
-                    .ok_or_else(|| anyhow!("Missing genre name"))?
-                    .as_str()
-                    .ok_or_else(|| anyhow!("Invalid genre name"))?
-                    .to_string(),
-            ),
-            false => None,
-        };
-
-        Ok(Track {
-            bpm,
-            key,
-            label,
-            duration,
-            specific_genre,
-        })
-    }
+    Ok(Key { root_note, scale })
 }
 
 pub struct TopTrackVec {
@@ -99,29 +92,18 @@ impl TryFrom<TopPage> for TopTrackVec {
     type Error = anyhow::Error;
 
     fn try_from(top_page: TopPage) -> Result<Self> {
-        let start_pos = top_page
-            .text
-            .find(START_PHRASE)
-            .ok_or_else(|| anyhow!("Missing START_PHRASE"))?
-            + START_PHRASE.len();
-        let end_pos = top_page
-            .text
-            .find(END_PHRASE)
-            .ok_or_else(|| anyhow!("Missing END_PHRASE"))?;
-        let raw_json = top_page.text[start_pos..end_pos]
-            .trim()
-            .trim_end_matches(';');
-        let json: Value = serde_json::from_str(raw_json)?;
         let fill_genre = top_page.meta.common_genre.is_none();
-        Ok(TopTrackVec {
+
+        Ok(Self {
             meta: top_page.meta,
-            tracks: json
-                .get("tracks")
-                .ok_or_else(|| anyhow!("Missing tracks"))?
+            tracks: top_page
+                .json
+                .get(RESULTS_FIELD)
+                .ok_or_else(|| anyhow!("Missing results"))?
                 .as_array()
-                .ok_or_else(|| anyhow!("Invalid tracks"))?
+                .ok_or_else(|| anyhow!("Invalid results"))?
                 .iter()
-                .filter_map(|v| Track::try_from((v, Context { fill_genre })).ok())
+                .filter_map(|value| get_track(value, fill_genre).ok())
                 .collect(),
         })
     }

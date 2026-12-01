@@ -1,0 +1,3 @@
+{% component share_button(share: map, label: string) -%}
+<button class="button button-quiet share" type="button" aria-label="{{ label }}" data-share-title="{{ share.title }}" data-share-text="{{ share.text }}" data-share-url="{{ share.url }}"><span class="emoji" aria-hidden="true">🎁</span> Share</button>
+{%- endcomponent share_button %}

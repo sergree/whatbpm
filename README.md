@@ -1,4 +1,4 @@
-[![Buy Me A Coffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://pip.me/sergree)
+[![Buy Me A Coffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://t.me/tribute/app?startapp=de85)
 
 # ![WhatBPM Logo](https://raw.githubusercontent.com/sergree/whatbpm/main/images/whatbpm_logo.png)
 
@@ -54,17 +54,9 @@ Thank you!
 
 If our website saved your time or money, you may:
 
-[![Buy Me A Coffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://pip.me/sergree)
+[![Buy Me A Coffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://t.me/tribute/app?startapp=de85)
 
 **Thank you!**
-
-## JetBrains
-
-**WhatBPM** was made using [WebStorm] by [JetBrains].
-
-![WebStorm](https://resources.jetbrains.com/storage/products/company/brand/logos/WebStorm.png)
-
-Thank you for the [Open Source Development License]!
 
 [WhatBPM]: https://sergree.github.io/whatbpm/
 [EDM]: https://en.wikipedia.org/wiki/Electronic_dance_music
@@ -79,6 +71,3 @@ Thank you for the [Open Source Development License]!
 [GitHub Pages]: https://pages.github.com/
 [FAQ]: https://github.com/sergree/whatbpm/wiki/FAQ
 [For Developers]: https://github.com/sergree/whatbpm/wiki/For-Developers
-[WebStorm]: https://www.jetbrains.com/webstorm/
-[JetBrains]: https://www.jetbrains.com/
-[Open Source Development License]:  https://jb.gg/OpenSourceSupport

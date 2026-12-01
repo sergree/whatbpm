@@ -1,0 +1,30 @@
+    <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#f5f6f7" media="(prefers-color-scheme: light)">
+    <link rel="stylesheet" href="{{ site.style_url }}">
+    <link rel="preload" href="{{ site.font_url }}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{{ site.italic_font_url }}" as="font" type="font/woff2" crossorigin>
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ site.url }}favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ site.url }}favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ site.url }}apple-touch-icon.png">
+    <link rel="manifest" href="{{ site.url }}site.webmanifest">
+    <meta name="msapplication-config" content="{{ site.url }}browserconfig.xml">
+    <meta name="msapplication-TileColor" content="#f92f60">
+    {% if canonical %}
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ site.name }}">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:title" content="{{ title }}">
+    <meta property="og:description" content="{{ description }}">
+    <meta property="og:url" content="{{ canonical }}">
+    <meta property="og:image" content="{{ site.url }}og_image.png">
+    <meta property="og:image:width" content="1280">
+    <meta property="og:image:height" content="640">
+    <meta property="og:image:alt" content="WhatBPM logo with the slogan Today's Trending Values for EDM Production">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@sergree_">
+    <meta name="twitter:creator" content="@sergree_">
+    <meta name="twitter:title" content="{{ title }}">
+    <meta name="twitter:description" content="{{ description }}">
+    <meta name="twitter:image" content="{{ site.url }}og_image.png">
+    <script type="application/ld+json">{{ json_ld | safe }}</script>
+    {%- endif %}

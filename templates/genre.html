@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block main %}
+<article class="page">
+    <a class="back" href="{{ site.url }}"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M9.5 3.5L5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Home</a>
+    <h1 class="page-title">{{ page.name }}</h1>
+    <p class="page-meta">Updated at <time datetime="{{ updated_at | field_datetime }}">{{ updated_at | human_datetime }}</time>. Based on the <a href="{{ page.based_on }}" target="_blank" rel="noopener">{{ page.name }} Beatport Top 100</a>.</p>
+    {{ <readouts values={page.values} total={page.total} prefix="" /> }}
+    <div class="page-body">
+        {{ <stat stat={page.values.bpm} genre={page.name} level={2} full={true} /> }}
+        {{ <stat stat={page.values.root_note} genre={page.name} level={2} full={true} /> }}
+        {{ <stat stat={page.values.key} genre={page.name} level={2} full={true} /> }}
+        {{ <stat stat={page.values.label} genre={page.name} level={2} full={true} /> }}
+        {{ <duration stat={page.values.duration} genre={page.name} level={2} full={true} /> }}
+    </div>
+    <nav class="pager" aria-label="Neighbouring genres">
+        {% if previous %}<a class="pager-link" rel="prev" href="{{ previous.url }}"><span class="pager-label">Previous</span><span class="pager-name">{{ previous.name }}</span></a>{% endif %}
+        {% if next %}<a class="pager-link pager-next" rel="next" href="{{ next.url }}"><span class="pager-label">Next</span><span class="pager-name">{{ next.name }}</span></a>{% endif %}
+    </nav>
+</article>
+{% endblock main %}
