@@ -3,7 +3,8 @@
 <article class="page">
     <a class="back" href="{{ site.url }}"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M9.5 3.5L5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Home</a>
     <h1 class="page-title">{{ page.name }}</h1>
-    <p class="page-meta">Updated at <time datetime="{{ updated_at | field_datetime }}">{{ updated_at | human_datetime }}</time>. Based on the <a href="{{ page.based_on }}" target="_blank" rel="noopener">{{ page.name }} Beatport Top 100</a>.</p>
+    <p class="page-meta">Updated at <time datetime="{{ updated_at | field_datetime }}">{{ updated_at | human_datetime }}</time></p>
+    <p class="page-meta">Based on the <a href="{{ page.based_on }}" target="_blank" rel="noopener">{{ page.name }} Beatport Top 100</a></p>
     {{ <readouts values={page.values} total={page.total} prefix="" /> }}
     <div class="page-body">
         {{ <stat stat={page.values.bpm} genre={page.name} level={2} full={true} /> }}
