@@ -288,9 +288,9 @@
         .bar-home .bar-logo {
             visibility: hidden;
             opacity: 0;
-            animation: bar-logo-in both linear;
-            animation-timeline: --header;
-            animation-range: exit 35% exit 108%;
+            animation: bar-logo-in both linear, dance 0.46875s infinite;
+            animation-timeline: --header, auto;
+            animation-range: exit 35% exit 108%, normal;
         }
 
         @keyframes bar-logo-in {
@@ -433,6 +433,16 @@
         max-width: 72rem;
         margin: 0 auto;
         padding: 0 var(--pad) 2rem;
+
+        & > * + * {
+            margin-top: 1.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--line);
+
+            & > :first-child {
+                margin-top: 0;
+            }
+        }
     }
 
     .section-title {
@@ -521,8 +531,13 @@
     }
 
     .prose {
-        max-width: var(--measure);
-        padding-top: 1rem;
+        & > * {
+            max-width: var(--measure);
+        }
+
+        & > :last-child {
+            margin-bottom: 0;
+        }
 
         & h2 {
             margin-bottom: 1rem;
@@ -660,12 +675,6 @@
         grid-template-columns: minmax(0, 1fr);
         gap: 1.25rem;
         margin-top: 1rem;
-    }
-
-    .block-source {
-        margin-top: 1rem;
-        color: var(--text-dim);
-        font-size: 0.9375rem;
     }
 
     .stat-title {
@@ -1081,7 +1090,7 @@
 
         @supports (timeline-scope: --header) {
             .bar-home .bar-logo {
-                animation-range: exit 60% exit 122%;
+                animation-range: exit 60% exit 122%, normal;
             }
         }
 
@@ -1089,10 +1098,10 @@
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
             column-gap: 3rem;
-            max-width: none;
 
             & > :not(.video) {
                 grid-column: 1;
+                max-width: none;
             }
 
             & .video {
@@ -1101,6 +1110,7 @@
                 grid-column: 2;
                 grid-row: 1 / span 20;
                 align-self: start;
+                max-width: none;
                 margin-bottom: 0;
             }
         }
@@ -1136,6 +1146,10 @@
         .logo,
         .picker:popover-open {
             animation: none;
+        }
+
+        .bar-home .bar-logo {
+            animation-name: bar-logo-in;
         }
     }
 }

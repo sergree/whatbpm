@@ -3,6 +3,7 @@
 {%- if today %}
 <section class="today" id="general" aria-labelledby="today-title">
     <h2 class="section-title" id="today-title">EDM overall</h2>
+    <p class="page-meta">Based on <a href="{{ today.based_on }}" target="_blank" rel="noopener">{{ today.name }} Beatport Top 100</a></p>
     <div class="block-body">
         {% for stat in [today.values.bpm, today.values.root_note, today.values.key, today.values.label] %}
         {{ <stat stat={stat} genre={today.name} id_prefix="general-" shared={true} /> }}
@@ -10,7 +11,6 @@
         {%- if today.values.genre %}{{ <stat stat={today.values.genre} genre={today.name} id_prefix="general-" shared={true} /> }}{% endif %}
         {{ <duration stat={today.values.duration} genre={today.name} id_prefix="general-" shared={true} /> }}
     </div>
-    <p class="block-source">Based on <a href="{{ today.based_on }}" target="_blank" rel="noopener">{{ today.name }} Beatport Top 100</a></p>
 </section>
 {%- endif %}
 <article class="prose">

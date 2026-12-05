@@ -20,6 +20,6 @@
         </li>
         {% endfor %}
     </ol>
-    {% if full and stat.rest_count > 0 %}<p class="stat-rest">{{ stat.rest_count }} other {{ stat.rest_label ~ "s" if stat.rest_count > 1 else stat.rest_label }} {{ "make" if stat.rest_count > 1 else "makes" }} up the remaining {{ stat.rest_percent }}%.</p>{% endif %}
+    {% if full and stat.rest_count > 0 %}<p class="stat-rest">{{ stat.rest_count }} other {{ stat.rest_label ~ "s" if stat.rest_count > 1 else stat.rest_label }} {{ "make" if stat.rest_count > 1 else "makes" }} up the remaining {{ stat.rest_percent }}%</p>{% endif %}
 </section>
 {%- endcomponent stat %}
