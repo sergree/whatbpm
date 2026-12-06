@@ -52,3 +52,15 @@ jobs:
           keep_files: true
           user_name: 'github-actions[bot]'
           user_email: 'github-actions[bot]@users.noreply.github.com'
+
+  keepalive:
+    runs-on: ubuntu-latest
+
+    permissions:
+      actions: write
+
+    steps:
+      - name: Re-enable workflow
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/website_build_deploy.yml/enable"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
