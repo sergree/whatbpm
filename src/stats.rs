@@ -4,7 +4,7 @@ use crate::track::{TopTrackVec, Track};
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 use serde_with::{DurationSeconds, TimestampSeconds, serde_as};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 const LOWEST_BPM: u16 = 91;
 const HIGHEST_BPM: u16 = LOWEST_BPM * 2;
@@ -78,6 +78,8 @@ pub struct Standard {
     pub key: Vec<StandardItem<Key>>,
     pub label: Vec<StandardItem<String>>,
     pub genre: Option<Vec<StandardItem<String>>>,
+    pub sub_genre: Option<Vec<StandardItem<String>>>,
+    pub release_size: Option<Vec<StandardItem<usize>>>,
     #[serde_as(as = "DurationSeconds<i64>")]
     pub average_duration: TimeDelta,
     pub average_bar_count: AverageBarCount,
@@ -101,6 +103,9 @@ impl From<Vec<Track>> for Standard {
         let mut key_hm: HashMap<Key, WeightedCount> = HashMap::new();
         let mut label_hm: HashMap<String, WeightedCount> = HashMap::new();
         let mut genre_hm: Option<HashMap<String, WeightedCount>> = None;
+        let mut sub_genre_hm: Option<HashMap<String, WeightedCount>> = None;
+        let mut release_size_hm: Option<HashMap<usize, WeightedCount>> = None;
+        let mut seen_releases = HashSet::new();
         let mut average_duration = TimeDelta::zero();
 
         for (idx, track) in tracks.into_iter().enumerate() {
@@ -111,6 +116,9 @@ impl From<Vec<Track>> for Standard {
                 label,
                 duration,
                 specific_genre,
+                sub_genre,
+                release_id,
+                release_track_count,
             } = track;
 
             bpm_hm
@@ -130,6 +138,22 @@ impl From<Vec<Track>> for Standard {
                     .or_default()
                     .add_score(score);
             }
+            if let Some(sub_genre) = sub_genre {
+                sub_genre_hm
+                    .get_or_insert_with(HashMap::new)
+                    .entry(sub_genre)
+                    .or_default()
+                    .add_score(score);
+            }
+            if let Some(track_count) = release_track_count
+                && seen_releases.insert(release_id)
+            {
+                release_size_hm
+                    .get_or_insert_with(HashMap::new)
+                    .entry(track_count)
+                    .or_default()
+                    .add_score(score);
+            }
             average_duration += duration;
         }
 
@@ -139,6 +163,8 @@ impl From<Vec<Track>> for Standard {
             key: into_items(key_hm),
             label: into_items(label_hm),
             genre: genre_hm.map(into_items),
+            sub_genre: sub_genre_hm.map(into_items),
+            release_size: release_size_hm.map(into_items),
             average_duration: average_duration / tracks_len,
             average_bar_count: AverageBarCount::default(), // We can't know it until we know the top BPM
         };
@@ -168,6 +194,12 @@ impl Standard {
         if let Some(genre) = &mut self.genre {
             sort_items(genre, |genre| genre.to_lowercase());
         }
+        if let Some(sub_genre) = &mut self.sub_genre {
+            sort_items(sub_genre, |sub_genre| sub_genre.to_lowercase());
+        }
+        if let Some(release_size) = &mut self.release_size {
+            sort_items(release_size, |track_count| *track_count);
+        }
     }
 }
 
@@ -190,6 +222,8 @@ pub struct Folded {
     pub key: Vec<FoldedItem<Key>>,
     pub label: Vec<FoldedItem<String>>,
     pub genre: Option<Vec<FoldedItem<String>>>,
+    pub sub_genre: Option<Vec<FoldedItem<String>>>,
+    pub release_size: Option<Vec<FoldedItem<usize>>>,
     #[serde_as(as = "DurationSeconds<i64>")]
     pub average_duration: TimeDelta,
     pub average_bar_count: AverageBarCount,
@@ -203,6 +237,8 @@ impl From<&Standard> for Folded {
             key: fold_items(&standard.key),
             label: fold_items(&standard.label),
             genre: standard.genre.as_deref().map(fold_items),
+            sub_genre: standard.sub_genre.as_deref().map(fold_items),
+            release_size: standard.release_size.as_deref().map(fold_items),
             average_duration: standard.average_duration,
             average_bar_count: standard.average_bar_count,
         }
@@ -267,5 +303,55 @@ impl From<Vec<TopTrackVec>> for StatsVec {
                 .map(Stats::from)
                 .collect(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Standard;
+    use crate::key::{Key, RootNote, Scale};
+    use crate::track::Track;
+    use chrono::TimeDelta;
+
+    fn get_track(release_id: u64, release_track_count: Option<usize>) -> Track {
+        Track {
+            bpm: 128,
+            key: Key {
+                root_note: RootNote::A,
+                scale: Scale::Minor,
+            },
+            label: "Label".to_string(),
+            duration: TimeDelta::zero(),
+            specific_genre: None,
+            sub_genre: None,
+            release_id,
+            release_track_count,
+        }
+    }
+
+    #[test]
+    fn test_release_size() {
+        let standard = Standard::from(vec![
+            get_track(1, Some(1)),
+            get_track(2, Some(1)),
+            get_track(3, Some(14)),
+            get_track(3, Some(14)),
+            get_track(4, None),
+        ]);
+        let sizes: Vec<_> = standard
+            .release_size
+            .unwrap()
+            .iter()
+            .map(|item| (item.value, item.weighted_count.count))
+            .collect();
+
+        assert_eq!(sizes, [(1, 2), (14, 1)]);
+    }
+
+    #[test]
+    fn test_release_size_hidden() {
+        let standard = Standard::from(vec![get_track(1, None)]);
+
+        assert!(standard.release_size.is_none());
     }
 }

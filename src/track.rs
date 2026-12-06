@@ -5,6 +5,7 @@ use anyhow::{Result, anyhow};
 use chrono::TimeDelta;
 use serde::Deserialize;
 use serde_json::Value;
+use std::collections::HashMap;
 use std::str::FromStr;
 
 const RESULTS_FIELD: &str = "results";
@@ -16,6 +17,9 @@ pub struct Track {
     pub label: String,
     pub duration: TimeDelta,
     pub specific_genre: Option<String>,
+    pub sub_genre: Option<String>,
+    pub release_id: u64,
+    pub release_track_count: Option<usize>,
 }
 
 #[derive(Deserialize)]
@@ -25,6 +29,7 @@ struct ApiTrack {
     release: ApiRelease,
     length_ms: i64,
     genre: Option<ApiNamed>,
+    sub_genre: Option<ApiNamed>,
 }
 
 #[derive(Deserialize)]
@@ -37,6 +42,7 @@ struct ApiKey {
 
 #[derive(Deserialize)]
 struct ApiRelease {
+    id: u64,
     label: ApiNamed,
 }
 
@@ -45,17 +51,25 @@ struct ApiNamed {
     name: String,
 }
 
-fn get_track(value: &Value, fill_genre: bool) -> Result<Track> {
+fn get_track(
+    value: &Value,
+    fill_genre: bool,
+    release_track_counts: &HashMap<u64, usize>,
+) -> Result<Track> {
     let ApiTrack {
         bpm,
         key,
         release,
         length_ms,
         genre,
+        sub_genre,
     } = ApiTrack::deserialize(value)?;
-    let specific_genre = match fill_genre {
-        true => Some(genre.ok_or_else(|| anyhow!("Missing genre"))?.name),
-        false => None,
+    let (specific_genre, sub_genre) = match fill_genre {
+        true => (
+            Some(genre.ok_or_else(|| anyhow!("Missing genre"))?.name),
+            None,
+        ),
+        false => (None, sub_genre.map(|sub_genre| sub_genre.name)),
     };
 
     Ok(Track {
@@ -64,6 +78,9 @@ fn get_track(value: &Value, fill_genre: bool) -> Result<Track> {
         label: release.label.name,
         duration: TimeDelta::milliseconds(length_ms),
         specific_genre,
+        sub_genre,
+        release_id: release.id,
+        release_track_count: release_track_counts.get(&release.id).copied(),
     })
 }
 
@@ -103,7 +120,9 @@ impl TryFrom<TopPage> for TopTrackVec {
                 .as_array()
                 .ok_or_else(|| anyhow!("Invalid results"))?
                 .iter()
-                .filter_map(|value| get_track(value, fill_genre).ok())
+                .filter_map(|value| {
+                    get_track(value, fill_genre, &top_page.release_track_counts).ok()
+                })
                 .collect(),
         })
     }

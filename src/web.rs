@@ -4,7 +4,9 @@ use anyhow::{Result, anyhow};
 use reqwest::header::{ACCEPT, LOCATION};
 use reqwest::redirect::Policy;
 use reqwest::{Client, RequestBuilder, Response, Url};
+use serde::Deserialize;
 use serde_json::Value;
+use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
 
 const BEATPORT_URL: &str = "https://www.beatport.com";
@@ -17,9 +19,14 @@ const TOKEN_PATH: &str = "/auth/o/token/";
 const REDIRECT_URI: &str = "https://api.beatport.com/v4/auth/o/post-message/";
 const GENRES_PATH: &str = "/catalog/genres/";
 const TRACKS_PATH: &str = "/catalog/tracks";
+const RELEASES_PATH: &str = "/catalog/releases";
 const API_TOP_PATH: &str = "/top/100/";
 const TOP_PATH: &str = "/top-100";
 const PER_PAGE: u16 = 100;
+const RESULTS_FIELD: &str = "results";
+const RELEASE_FIELD: &str = "release";
+const ID_FIELD: &str = "id";
+const ID_SEPARATOR: &str = ",";
 const SCRIPT_TAG_START: &str = "<script src=\"";
 const SCRIPT_TAG_END: &str = "\"";
 const CLIENT_ID_START: &str = "API_CLIENT_ID: '";
@@ -33,6 +40,12 @@ const PASSWORD_ENV: &str = "BEATPORT_PASSWORD";
 const JSON_MEDIA_TYPE: &str = "application/json";
 
 static CLIENT: LazyLock<Client> = LazyLock::new(Client::new);
+
+#[derive(Deserialize)]
+struct ApiRelease {
+    id: u64,
+    track_count: usize,
+}
 
 async fn send(url: &str, request: RequestBuilder) -> Result<Response> {
     println!("Getting  {} ...", url);
@@ -160,9 +173,47 @@ pub async fn get_genres(token: Arc<str>) -> Result<Vec<Genre>> {
 pub struct TopPage {
     pub meta: Meta,
     pub json: Value,
+    pub release_track_counts: HashMap<u64, usize>,
+}
+
+fn get_release_ids(json: &Value) -> Vec<u64> {
+    let mut ids = vec![];
+
+    for value in json[RESULTS_FIELD].as_array().into_iter().flatten() {
+        if let Some(id) = value[RELEASE_FIELD][ID_FIELD].as_u64()
+            && !ids.contains(&id)
+        {
+            ids.push(id);
+        }
+    }
+
+    ids
+}
+
+async fn get_release_track_counts(json: &Value, token: &str) -> Result<HashMap<u64, usize>> {
+    let ids = get_release_ids(json);
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let ids = ids
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(ID_SEPARATOR);
+    let url = format!("{API_URL}{RELEASES_PATH}?id={ids}&per_page={PER_PAGE}");
+    let json = get(&url, token).await?;
+
+    Ok(json[RESULTS_FIELD]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|value| ApiRelease::deserialize(value).ok())
+        .map(|release| (release.id, release.track_count))
+        .collect())
 }
 
 async fn get_top(genre: Option<Genre>, token: &str) -> Result<TopPage> {
+    let is_general = genre.is_none();
     let (path, meta) = match genre {
         Some(genre) => (
             format!("{API_URL}{GENRES_PATH}{}{API_TOP_PATH}", genre.id),
@@ -178,8 +229,22 @@ async fn get_top(genre: Option<Genre>, token: &str) -> Result<TopPage> {
     };
     let url = format!("{path}?per_page={PER_PAGE}");
     let json = get(&url, token).await?;
+    let release_track_counts = match is_general {
+        true => HashMap::new(),
+        false => match get_release_track_counts(&json, token).await {
+            Ok(release_track_counts) => release_track_counts,
+            Err(error) => {
+                eprintln!("Skipping release sizes: {error}");
+                HashMap::new()
+            }
+        },
+    };
 
-    Ok(TopPage { meta, json })
+    Ok(TopPage {
+        meta,
+        json,
+        release_track_counts,
+    })
 }
 
 pub async fn get_general_top(token: Arc<str>) -> Result<TopPage> {

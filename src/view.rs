@@ -84,6 +84,22 @@ const GENRE_KIND: Kind = Kind {
     rest_label: "",
     shown: 3,
 };
+const SUB_GENRE_KIND: Kind = Kind {
+    id: "sub-genre",
+    label: "Sub-genre",
+    emoji: "🌿",
+    unit: "",
+    rest_label: "sub-genre",
+    shown: 6,
+};
+const RELEASE_SIZE_KIND: Kind = Kind {
+    id: "release-size",
+    label: "Release Size",
+    emoji: "💿",
+    unit: "",
+    rest_label: "release size",
+    shown: 6,
+};
 const DURATION_ID: &str = "length";
 const DURATION_LABEL: &str = "Average Duration";
 const DURATION_EMOJI: &str = "⏲️";
@@ -170,6 +186,7 @@ struct Stat {
     rest_count: usize,
     items: Vec<Item>,
     share: Share,
+    note: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -190,6 +207,8 @@ struct Values {
     key: Stat,
     label: Stat,
     genre: Option<Stat>,
+    release_size: Option<Stat>,
+    sub_genre: Option<Stat>,
     duration: Duration,
 }
 
@@ -200,7 +219,6 @@ struct Block {
     url: String,
     based_on: String,
     is_general: bool,
-    total: usize,
     title: Option<String>,
     description: Option<String>,
     values: Values,
@@ -346,7 +364,72 @@ fn get_stat<T: Display>(
         rest_count,
         items,
         share: Share::new(kind.label, genre, share_url(kind.id)),
+        note: None,
     }
+}
+
+fn get_release_size(
+    items: &[StandardItem<usize>],
+    total: usize,
+    genre: &str,
+    share_url: &impl Fn(&str) -> String,
+) -> Stat {
+    let items = items
+        .iter()
+        .map(|item| StandardItem {
+            value: match item.value {
+                1 => "1 track".to_string(),
+                track_count => format!("{track_count} tracks"),
+            },
+            weighted_count: item.weighted_count,
+        })
+        .collect::<Vec<_>>();
+
+    get_stat(&RELEASE_SIZE_KIND, &items, total, genre, share_url, |_| {
+        None
+    })
+}
+
+fn get_sub_genre(
+    items: &[StandardItem<String>],
+    total: usize,
+    genre: &str,
+    share_url: &impl Fn(&str) -> String,
+) -> Stat {
+    let mut stat = get_stat(&SUB_GENRE_KIND, items, total, genre, share_url, |_| None);
+    let shown = stat.shown.min(stat.items.len());
+    let other: usize = stat.items[shown..].iter().map(|item| item.percent).sum();
+    let mut note = String::new();
+
+    if stat.rest_count > 0 {
+        let _ = write!(
+            note,
+            "{} other {} {} {other}%. ",
+            stat.rest_count,
+            if stat.rest_count > 1 {
+                format!("{}s", stat.rest_label)
+            } else {
+                stat.rest_label.to_string()
+            },
+            if stat.rest_count > 1 {
+                "make up"
+            } else {
+                "makes up"
+            }
+        );
+    }
+    let _ = write!(
+        note,
+        "Tracks without a sub-genre make up {}",
+        if stat.items.is_empty() {
+            format!("{PERCENT}% of the chart")
+        } else {
+            format!("the remaining {}%", stat.rest_percent - other)
+        }
+    );
+    stat.note = Some(note);
+
+    stat
 }
 
 fn get_duration(standard: &Standard, genre: &str, share_url: &impl Fn(&str) -> String) -> Duration {
@@ -413,6 +496,27 @@ fn get_block(stats: &Stats) -> Block {
             .genre
             .as_ref()
             .map(|items| get_stat(&GENRE_KIND, items, total, &name, &share_url, |_| None)),
+        release_size: match is_general {
+            true => None,
+            false => standard.release_size.as_deref().map(|items| {
+                let total = items
+                    .iter()
+                    .map(|item| item.weighted_count.count)
+                    .sum::<usize>()
+                    .max(MIN_TOTAL);
+
+                get_release_size(items, total, &name, &share_url)
+            }),
+        },
+        sub_genre: match is_general {
+            true => None,
+            false => Some(get_sub_genre(
+                standard.sub_genre.as_deref().unwrap_or(&[]),
+                total,
+                &name,
+                &share_url,
+            )),
+        },
         duration: get_duration(standard, &name, &share_url),
     };
     let url = match is_general {
@@ -446,7 +550,6 @@ fn get_block(stats: &Stats) -> Block {
         url,
         based_on: stats.meta.based_on.clone(),
         is_general,
-        total,
         title,
         description,
         values,
@@ -609,4 +712,101 @@ pub fn build(stats_vec: StatsVec) -> Result<()> {
     fs::copy(&latest_path, history_path.join(history_file_name))?;
 
     copy_recursively(STATIC_PATH, BUILD_PATH)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Stat, get_release_size, get_sub_genre};
+    use crate::stats::{StandardItem, WeightedCount};
+
+    fn get_items<T>(values: Vec<T>, counts: &[usize]) -> Vec<StandardItem<T>> {
+        values
+            .into_iter()
+            .zip(counts)
+            .map(|(value, count)| StandardItem {
+                value,
+                weighted_count: WeightedCount {
+                    score: *count as f32,
+                    count: *count,
+                },
+            })
+            .collect()
+    }
+
+    fn get_sub_genre_stat(counts: &[usize]) -> Stat {
+        let names = counts
+            .iter()
+            .enumerate()
+            .map(|(index, _)| format!("Sub-genre {index}"))
+            .collect();
+
+        get_sub_genre(&get_items(names, counts), 100, "Psy-Trance", &|id| {
+            id.to_string()
+        })
+    }
+
+    #[test]
+    fn test_sub_genre_note() {
+        assert_eq!(
+            get_sub_genre_stat(&[8, 5, 4, 2]).note.as_deref(),
+            Some("Tracks without a sub-genre make up the remaining 81%")
+        );
+        assert_eq!(
+            get_sub_genre_stat(&[10, 8, 6, 4, 3, 2, 1, 1])
+                .note
+                .as_deref(),
+            Some(
+                "2 other sub-genres make up 2%. Tracks without a sub-genre make up the remaining 65%"
+            )
+        );
+        assert_eq!(
+            get_sub_genre_stat(&[10, 8, 6, 4, 3, 2, 1]).note.as_deref(),
+            Some(
+                "1 other sub-genre makes up 1%. Tracks without a sub-genre make up the remaining 66%"
+            )
+        );
+        assert_eq!(
+            get_sub_genre_stat(&[10]).note.as_deref(),
+            Some("Tracks without a sub-genre make up the remaining 90%")
+        );
+    }
+
+    #[test]
+    fn test_sub_genre_empty() {
+        let stat = get_sub_genre_stat(&[]);
+
+        assert!(stat.items.is_empty());
+        assert_eq!(
+            stat.note.as_deref(),
+            Some("Tracks without a sub-genre make up 100% of the chart")
+        );
+    }
+
+    #[test]
+    fn test_release_size() {
+        let stat = get_release_size(
+            &get_items(vec![1, 2, 4, 9, 15, 3], &[78, 7, 6, 5, 3, 1]),
+            100,
+            "Psy-Trance",
+            &|id| id.to_string(),
+        );
+        let items: Vec<_> = stat
+            .items
+            .iter()
+            .map(|item| (item.value.as_str(), item.percent))
+            .collect();
+
+        assert_eq!(stat.label, "Release Size");
+        assert_eq!(
+            items,
+            [
+                ("1 track", 78),
+                ("2 tracks", 7),
+                ("4 tracks", 6),
+                ("9 tracks", 5),
+                ("15 tracks", 3),
+                ("3 tracks", 1),
+            ]
+        );
+    }
 }

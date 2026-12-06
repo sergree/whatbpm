@@ -12,7 +12,7 @@
 This is the repository for the [WhatBPM] website.
 
 [WhatBPM] is a daily updated information resource for [EDM] producers, answering questions such as
-what [BPM] / [root note] / [key] / [track length] to use for a new production, what [labels][label] to look at, what [EDM] genres are the most trending, and so on.
+what [BPM] / [root note] / [key] / [track length] to use for a new production, what [labels][label] to look at, how many tracks to put in a release, and what [EDM] genres and sub-genres are the most trending.
 
 Watch [the video][Video]:
 

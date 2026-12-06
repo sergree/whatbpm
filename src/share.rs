@@ -4,7 +4,8 @@ const TITLE: &str = "Check out WhatBPM!";
 const GENERAL_GENRE: &str = "General";
 const GENERAL_HASHTAG_GENRE: &str = "Electronic Dance Music";
 const DURATION_ENTITY: &str = "Average Duration";
-const GENRE_ENTITIES: [&str; 2] = ["Genre", "Label"];
+const RELEASE_SIZE_ENTITY: &str = "Release Size";
+const GENRE_ENTITIES: [&str; 3] = ["Genre", "Label", "Sub-genre"];
 const HASHTAG_START: &str = "#whatbpm";
 const HASHTAG_FINISH: [&str; 3] = ["#edm", "#dj", "#producer"];
 const HASHTAG_RULES: &[(&str, &str)] = &[
@@ -59,7 +60,7 @@ impl Share {
             false => genre,
         };
         let text = match entity {
-            DURATION_ENTITY => format!("{genre} {entity}"),
+            DURATION_ENTITY | RELEASE_SIZE_ENTITY => format!("{genre} {entity}"),
             entity if GENRE_ENTITIES.contains(&entity) => format!("Best {genre} {entity}"),
             _ => format!("Best {entity} for {genre}"),
         };
@@ -160,6 +161,18 @@ mod tests {
         assert_eq!(
             share.text,
             "House Average Duration #whatbpm #housemusic #edm #dj #producer"
+        );
+
+        let share = Share::new("Sub-genre", "Psy-Trance", "https://example.com");
+        assert_eq!(
+            share.text,
+            "Best Psy-Trance Sub-genre #whatbpm #psytrance #trance #progressive #edm #dj #producer"
+        );
+
+        let share = Share::new("Release Size", "Psy-Trance", "https://example.com");
+        assert_eq!(
+            share.text,
+            "Psy-Trance Release Size #whatbpm #psytrance #trance #progressive #edm #dj #producer"
         );
     }
 }

@@ -1,4 +1,4 @@
-{% component readouts(values: map, total: integer, prefix: string) -%}
+{% component readouts(values: map, prefix: string) -%}
 {% set bpm = values.bpm.items[0] -%}
 {% set key = values.key.items[0] -%}
 <div class="readouts">
@@ -6,7 +6,7 @@
         <span class="readout-label"><span class="emoji" aria-hidden="true">{{ values.bpm.emoji }}</span> {{ values.bpm.label }}</span>
         <span class="readout-value">{{ bpm.value }}<span class="readout-unit"> BPM</span></span>
         <span class="readout-track" aria-hidden="true"><span class="readout-fill" style="width: {{ bpm.percent }}%"></span></span>
-        <span class="readout-note">{{ bpm.count }} of {{ total }} tracks in the chart</span>
+        <span class="readout-note">{{ bpm.percent }}% of the chart</span>
     </a>
     <a class="readout" href="#{{ prefix }}{{ values.key.id }}">
         <span class="readout-label"><span class="emoji" aria-hidden="true">{{ values.key.emoji }}</span> {{ values.key.label }}</span>

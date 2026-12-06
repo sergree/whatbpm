@@ -16,8 +16,9 @@ For free. **Forever.** 🎉
 Considering and accepting all of the above, our service **solves** this problem **for you** by retrieving **up-to-date** accurate music information **for each EDM genre**:
 - The **exact** most frequently used tempos, keys, and root notes
 - Average track durations
+- The most common release sizes
 - The most successful labels to choose from
-- If you're still in search of what genre to produce, we help to find the highest charting EDM genres
+- If you're still in search of what genre to produce, we help to find the highest charting EDM genres and sub-genres
 
 WhatBPM is **completely free** and **open-source**.
 

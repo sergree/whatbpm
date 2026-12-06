@@ -5,13 +5,15 @@
     <h1 class="page-title">{{ page.name }}</h1>
     <p class="page-meta">Updated at <time datetime="{{ updated_at | field_datetime }}">{{ updated_at | human_datetime }}</time></p>
     <p class="page-meta">Based on the <a href="{{ page.based_on }}" target="_blank" rel="noopener">{{ page.name }} Beatport Top 100</a></p>
-    {{ <readouts values={page.values} total={page.total} prefix="" /> }}
+    {{ <readouts values={page.values} prefix="" /> }}
     <div class="page-body">
         {{ <stat stat={page.values.bpm} genre={page.name} level={2} full={true} /> }}
         {{ <stat stat={page.values.root_note} genre={page.name} level={2} full={true} /> }}
         {{ <stat stat={page.values.key} genre={page.name} level={2} full={true} /> }}
         {{ <stat stat={page.values.label} genre={page.name} level={2} full={true} /> }}
         {{ <duration stat={page.values.duration} genre={page.name} level={2} full={true} /> }}
+        {% if page.values.release_size %}{{ <stat stat={page.values.release_size} genre={page.name} level={2} full={true} /> }}{% endif %}
+        {{ <stat stat={page.values.sub_genre} genre={page.name} level={2} full={true} /> }}
     </div>
     <nav class="pager" aria-label="Neighbouring genres">
         {% if previous %}<a class="pager-link" rel="prev" href="{{ previous.url }}"><span class="pager-label">Previous</span><span class="pager-name">{{ previous.name }}</span></a>{% endif %}
