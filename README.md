@@ -1,5 +1,3 @@
-[![Buy Me A Coffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://t.me/tribute/app?startapp=de85)
-
 # ![WhatBPM Logo](https://raw.githubusercontent.com/sergree/whatbpm/main/images/whatbpm_logo.png)
 
 [![crates.io](https://img.shields.io/crates/v/whatbpm)](https://crates.io/crates/whatbpm)
@@ -54,7 +52,7 @@ Thank you!
 
 If our website saved your time or money, you may:
 
-[![Buy Me A Coffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://t.me/tribute/app?startapp=de85)
+[![Buy Me A Coffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://web.tribute.tg/d/e85)
 
 **Thank you!**
 

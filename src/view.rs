@@ -37,7 +37,7 @@ const DEVELOPERS_URL: &str = "https://github.com/sergree/whatbpm/wiki/For-Develo
 const AUTHOR_NAME: &str = "Sergree";
 const AUTHOR_URL: &str = "https://github.com/sergree";
 const MATCHERING_URL: &str = "https://sergree.github.io/matchering/";
-const SUPPORT_URL: &str = "https://t.me/tribute/app?startapp=de85";
+const SUPPORT_URL: &str = "https://web.tribute.tg/d/e85";
 const SCHEMA_URL: &str = "https://schema.org";
 const HOME_TITLE: &str = "WhatBPM: Today's Trending Values for EDM Production";
 const HOME_DESCRIPTION: &str = "Get the best relevant BPM, key, root note, track length values for your EDM production. Start making your music more in-demand by labels and DJs today. 🎉";

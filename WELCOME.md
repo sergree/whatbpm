@@ -32,4 +32,4 @@ Thank you for your support! 💓
 
 [Harmonic mixing]: https://mixedinkey.com/harmonic-mixing-guide/
 [FAQ]: https://github.com/sergree/whatbpm/wiki/FAQ
-[BMC]: https://t.me/tribute/app?startapp=de85
+[BMC]: https://web.tribute.tg/d/e85
